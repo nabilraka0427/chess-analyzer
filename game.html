@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game Arcade - Atas/Bawah</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+    }
+    #gameContainer {
+      position: relative;
+      width: 800px;
+      height: 500px;
+      background: #0f0f23;
+      border: 3px solid #00d4ff;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
+    }
+    #gameCanvas {
+      display: block;
+    }
+    #score {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      color: #00d4ff;
+      font-size: 24px;
+      font-weight: bold;
+      text-shadow: 0 0 10px rgba(0, 212, 255, 0.8);
+      z-index: 10;
+    }
+    #gameOver {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 20;
+    }
+    #gameOver h1 {
+      color: #ff4757;
+      font-size: 48px;
+      margin-bottom: 20px;
+      text-shadow: 0 0 20px rgba(255, 71, 87, 0.8);
+    }
+    #gameOver p {
+      color: #fff;
+      font-size: 28px;
+      margin-bottom: 30px;
+    }
+    #restartBtn {
+      padding: 15px 40px;
+      font-size: 20px;
+      background: linear-gradient(135deg, #00d4ff, #0099cc);
+      color: #fff;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+    #restartBtn:hover {
+      transform: scale(1.1);
+      box-shadow: 0 0 25px rgba(0, 212, 255, 0.8);
+    }
+    #instructions {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div id="gameContainer">
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+    <div id="score">Skor: 0</div>
+    <div id="gameOver">
+      <h1>GAME OVER</h1>
+      <p>Skor Akhir: <span id="finalScore">0</span></p>
+      <button id="restartBtn">Main Lagi</button>
+    </div>
+    <div id="instructions">Gunakan Panah Atas/Bawah untuk bergerak</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const gameOverEl = document.getElementById('gameOver');
+    const finalScoreEl = document.getElementById('finalScore');
+    const restartBtn = document.getElementById('restartBtn');
+
+    const PLAYER_WIDTH = 50;
+    const PLAYER_HEIGHT = 30;
+    const OBSTACLE_WIDTH = 40;
+    const OBSTACLE_HEIGHT = 60;
+    const PLAYER_SPEED = 7;
+    const OBSTACLE_SPEED = 5;
+    const SPAWN_RATE = 80;
+
+    let player = { x: 50, y: 250 };
+    let obstacles = [];
+    let score = 0;
+    let gameRunning = true;
+    let frameCount = 0;
+    let keys = { up: false, down: false };
+
+    function drawPlayer() {
+      ctx.fillStyle = '#00d4ff';
+      ctx.beginPath();
+      ctx.moveTo(player.x + PLAYER_WIDTH, player.y + PLAYER_HEIGHT / 2);
+      ctx.lineTo(player.x, player.y);
+      ctx.lineTo(player.x + 15, player.y + PLAYER_HEIGHT / 2);
+      ctx.lineTo(player.x, player.y + PLAYER_HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+      
+      ctx.fillStyle = '#0099cc';
+      ctx.fillRect(player.x + 5, player.y + 10, 25, 10);
+      
+      ctx.fillStyle = '#ff6b6b';
+      ctx.beginPath();
+      ctx.moveTo(player.x + PLAYER_WIDTH - 5, player.y + 5);
+      ctx.lineTo(player.x + PLAYER_WIDTH + 10, player.y + PLAYER_HEIGHT / 2);
+      ctx.lineTo(player.x + PLAYER_WIDTH - 5, player.y + PLAYER_HEIGHT - 5);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawObstacle(obs) {
+      ctx.fillStyle = '#ff4757';
+      ctx.fillRect(obs.x, obs.y, OBSTACLE_WIDTH, OBSTACLE_HEIGHT);
+      
+      ctx.fillStyle = '#ff6b81';
+      ctx.fillRect(obs.x + 5, obs.y + 5, OBSTACLE_WIDTH - 10, 10);
+      
+      ctx.fillStyle = '#2f3542';
+      ctx.fillRect(obs.x + 10, obs.y + 20, 20, 20);
+    }
+
+    function drawBackground() {
+      ctx.fillStyle = '#0f0f23';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      ctx.strokeStyle = 'rgba(0, 212, 255, 0.1)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < canvas.width; i += 50) {
+        ctx.beginPath();
+        ctx.moveTo(i - (frameCount * 2) % 50, 0);
+        ctx.lineTo(i - (frameCount * 2) % 50, canvas.height);
+        ctx.stroke();
+      }
+      for (let i = 0; i < canvas.height; i += 50) {
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(canvas.width, i);
+        ctx.stroke();
+      }
+    }
+
+    function checkCollision(rect1, rect2) {
+      return rect1.x < rect2.x + rect2.w &&
+             rect1.x + rect1.w > rect2.x &&
+             rect1.y < rect2.y + rect2.h &&
+             rect1.y + rect1.h > rect2.y;
+    }
+
+    function update() {
+      if (!gameRunning) return;
+
+      if (keys.up && player.y > 0) {
+        player.y -= PLAYER_SPEED;
+      }
+      if (keys.down && player.y < canvas.height - PLAYER_HEIGHT) {
+        player.y += PLAYER_SPEED;
+      }
+
+      frameCount++;
+      if (frameCount % SPAWN_RATE === 0) {
+        const yPos = Math.random() * (canvas.height - OBSTACLE_HEIGHT);
+        obstacles.push({ x: canvas.width, y: yPos, passed: false });
+      }
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        obstacles[i].x -= OBSTACLE_SPEED;
+
+        if (!obstacles[i].passed && obstacles[i].x + OBSTACLE_WIDTH < player.x) {
+          obstacles[i].passed = true;
+          score++;
+          scoreEl.textContent = 'Skor: ' + score;
+        }
+
+        if (obstacles[i].x + OBSTACLE_WIDTH < 0) {
+          obstacles.splice(i, 1);
+          continue;
+        }
+
+        const playerRect = { x: player.x + 10, y: player.y + 5, w: PLAYER_WIDTH - 15, h: PLAYER_HEIGHT - 10 };
+        const obsRect = { x: obstacles[i].x, y: obstacles[i].y, w: OBSTACLE_WIDTH, h: OBSTACLE_HEIGHT };
+        
+        if (checkCollision(playerRect, obsRect)) {
+          gameOver();
+        }
+      }
+    }
+
+    function draw() {
+      drawBackground();
+      drawPlayer();
+      for (const obs of obstacles) {
+        drawObstacle(obs);
+      }
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+      if (gameRunning) {
+        requestAnimationFrame(gameLoop);
+      }
+    }
+
+    function gameOver() {
+      gameRunning = false;
+      finalScoreEl.textContent = score;
+      gameOverEl.style.display = 'flex';
+    }
+
+    function restartGame() {
+      player = { x: 50, y: 250 };
+      obstacles = [];
+      score = 0;
+      frameCount = 0;
+      gameRunning = true;
+      scoreEl.textContent = 'Skor: 0';
+      gameOverEl.style.display = 'none';
+      gameLoop();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp') {
+        keys.up = true;
+        e.preventDefault();
+      } else if (e.key === 'ArrowDown') {
+        keys.down = true;
+        e.preventDefault();
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowUp') keys.up = false;
+      if (e.key === 'ArrowDown') keys.down = false;
+    });
+
+    restartBtn.addEventListener('click', restartGame);
+
+    gameLoop();
+  </script>
+</body>
+</html>
