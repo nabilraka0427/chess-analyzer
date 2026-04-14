@@ -124,8 +124,15 @@
     let obstacles = [];
     let score = 0;
     let gameRunning = true;
-    let frameCount = 0;
     let keys = { up: false, down: false };
+
+    function spawnObstacle() {
+      if (!gameRunning) return;
+      const yPos = Math.random() * (canvas.height - OBSTACLE_HEIGHT);
+      obstacles.push({ x: canvas.width, y: yPos, passed: false });
+      const nextSpawn = Math.max(500, SPAWN_RATE - score * 20);
+      setTimeout(spawnObstacle, nextSpawn);
+    }
 
     function drawPlayer() {
       ctx.fillStyle = '#00d4ff';
@@ -195,12 +202,6 @@
       }
       if (keys.down && player.y < canvas.height - PLAYER_HEIGHT) {
         player.y += PLAYER_SPEED;
-      }
-
-      frameCount++;
-      if (frameCount % SPAWN_RATE === 0) {
-        const yPos = Math.random() * (canvas.height - OBSTACLE_HEIGHT);
-        obstacles.push({ x: canvas.width, y: yPos, passed: false });
       }
 
       for (let i = obstacles.length - 1; i >= 0; i--) {
@@ -275,6 +276,8 @@
     });
 
     restartBtn.addEventListener('click', restartGame);
+
+    setTimeout(spawnObstacle, SPAWN_RATE);
 
     gameLoop();
   </script>
