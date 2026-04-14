@@ -118,7 +118,7 @@
     const OBSTACLE_HEIGHT = 60;
     const PLAYER_SPEED = 7;
     const OBSTACLE_SPEED = 5;
-    const SPAWN_RATE = 80;
+    const baseSpawnRate = 1500;
 
     let player = { x: 50, y: 250 };
     let obstacles = [];
@@ -126,6 +126,7 @@
     let gameRunning = true;
     let frameCount = 0;
     let keys = { up: false, down: false };
+    let spawnTimeout;
 
     function drawPlayer() {
       ctx.fillStyle = '#00d4ff';
@@ -180,6 +181,17 @@
       }
     }
 
+    function spawnObstacle() {
+      if (!gameRunning) return;
+      
+      const yPos = Math.random() * (canvas.height - OBSTACLE_HEIGHT);
+      obstacles.push({ x: canvas.width, y: yPos, passed: false });
+      
+      const minSpawnRate = 500;
+      const nextSpawn = Math.max(minSpawnRate, baseSpawnRate - score * 20);
+      spawnTimeout = setTimeout(spawnObstacle, nextSpawn);
+    }
+
     function checkCollision(rect1, rect2) {
       return rect1.x < rect2.x + rect2.w &&
              rect1.x + rect1.w > rect2.x &&
@@ -198,10 +210,6 @@
       }
 
       frameCount++;
-      if (frameCount % SPAWN_RATE === 0) {
-        const yPos = Math.random() * (canvas.height - OBSTACLE_HEIGHT);
-        obstacles.push({ x: canvas.width, y: yPos, passed: false });
-      }
 
       for (let i = obstacles.length - 1; i >= 0; i--) {
         obstacles[i].x -= OBSTACLE_SPEED;
@@ -244,11 +252,13 @@
 
     function gameOver() {
       gameRunning = false;
+      if (spawnTimeout) clearTimeout(spawnTimeout);
       finalScoreEl.textContent = score;
       gameOverEl.style.display = 'flex';
     }
 
     function restartGame() {
+      if (spawnTimeout) clearTimeout(spawnTimeout);
       player = { x: 50, y: 250 };
       obstacles = [];
       score = 0;
@@ -256,6 +266,7 @@
       gameRunning = true;
       scoreEl.textContent = 'Skor: 0';
       gameOverEl.style.display = 'none';
+      spawnTimeout = setTimeout(spawnObstacle, baseSpawnRate);
       gameLoop();
     }
 
@@ -276,6 +287,7 @@
 
     restartBtn.addEventListener('click', restartGame);
 
+    spawnTimeout = setTimeout(spawnObstacle, baseSpawnRate);
     gameLoop();
   </script>
 </body>
